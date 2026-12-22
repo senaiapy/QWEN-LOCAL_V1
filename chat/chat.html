@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Qwen · Chat local</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#151817;color:#e9ede6;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{height:100dvh;max-width:960px;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:0 clamp(14px,4vw,48px)}
+header,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding:20px 0;border-bottom:1px solid #354039}h1{margin:0;line-height:1.1;font-size:24px;letter-spacing:-.06em}header small,.meta,#state{color:#adbaad;font-size:13px}button{background:#252d28;color:#eff2eb;border:1px solid #415046;padding:8px 16px;border-radius:10px;font:inherit;font-size:14px;cursor:pointer}button:disabled{opacity:.55;cursor:default}
+#log{overflow:auto;padding:22px 0}article{padding:14px 18px;margin:0 0 16px;border-radius:14px}article.user{background:#27312a;margin-left:10%}article.assistant{background:#1c211e;border:1px solid #303b34}article b{font-size:13px;color:#c9e899}article p,details pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;font:inherit}details{font-size:13px;color:#adb8b0}form{padding:16px 0;border-top:1px solid #354039}textarea{background:#202722;color:#f5f6ef;border:1px solid #455246;border-radius:12px;padding:12px 14px;resize:vertical;width:100%;font:inherit;max-height:28vh}textarea:focus{outline:2px solid #a7c87c}.controls{margin-top:8px}#send{background:#c5ee8e;color:#182014;font-weight:700}#error{color:#ffb59d;white-space:pre-wrap;overflow-wrap:anywhere}#empty{color:#acb7ad;text-align:center;margin-top:15vh}
+</style>
+<main><header><div><h1>Qwen4 35B-A3B</h1><small id="engine">llama.cpp</small></div><button id="reset">Nuevo chat</button></header>
+<div id="log" aria-label="Conversación"><p id="empty">¿Qué quieres probar?</p></div>
+<form><textarea id="prompt" rows="2" aria-label="Mensaje" placeholder="Escribe tu mensaje…" autofocus></textarea><div class="controls"><span id="state" role="status">Intro para enviar · Mayús + Intro para otra línea</span><button id="send">Enviar</button></div><div id="error" role="alert"></div></form></main>
+<script>
+const $=id=>document.getElementById(id), model='qwen4-35b-a3b', log=$('log'), input=$('prompt');
+const history=[];let controller=null;
+function element(tag,text,parent){const node=document.createElement(tag);node.textContent=text;parent.append(node);return node}
+function bubble(role){
+  $('empty')?.remove();
+  const card=element('article','',log);card.className=role;
+  element('b',role==='user'?'Tú':'Qwen',card);
+  const details=element('details','',card);details.hidden=true;element('summary','Razonamiento',details);
+  return {details,thought:element('pre','',details),text:element('p','',card),meta:element('small','',card)};
+}
+// Texto en español para un error de llama-server, que llega como {message,type,…} o como cadena.
+function reason(e){
+  if(e?.type==='exceed_context_size_error')return 'La conversación ('+e.n_prompt_tokens.toLocaleString('es-ES')+' tokens) ya no cabe en el contexto del modelo ('+e.n_ctx.toLocaleString('es-ES')+'). Pulsa «Nuevo chat» para empezar otra.';
+  return typeof e==='string'?e:e?.message||'';
+}
+function update(view,frame){
+  if(frame.error)throw Error(reason(frame.error)||'El servidor devolvió un error.');
+  const sticky=log.scrollHeight-log.scrollTop-log.clientHeight<100;
+  const choice=frame.choices?.[0], delta=choice?.delta||{}, t=frame.timings;
+  if(delta.reasoning_content){view.details.hidden=false;view.thought.append(delta.reasoning_content)}
+  if(delta.content)view.text.append(delta.content);
+  if(t?.predicted_n>0){
+    view.meta.className='meta';view.meta.textContent=((t.prompt_n??0)+(t.cache_n??0)).toLocaleString('es-ES')+' tokens de entrada · '+t.predicted_n+' de salida · '+t.predicted_per_second.toLocaleString('es-ES',{maximumFractionDigits:1})+' tok/s'+(choice?.finish_reason==='length'?' · respuesta cortada por el límite de tokens':'');
+  }
+  if(sticky)log.scrollTop=log.scrollHeight;
+  return choice?.finish_reason!=null;
+}
+async function submit(e){
+  e.preventDefault();if(controller){controller.abort();return}
+  const question=input.value.trim();if(!question)return;
+  input.value='';bubble('user').text.textContent=question;const view=bubble('assistant');
+  log.scrollTop=log.scrollHeight;controller=new AbortController();$('reset').disabled=true;$('send').textContent='Detener';$('state').textContent='Generando…';$('error').textContent='';
+  const messages=[...history,{role:'user',content:question}];
+  try{
+    // Si el lanzador está cerrado no responde nadie y el navegador da un error en inglés.
+    const r=await fetch('/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages,stream:true}),signal:controller.signal})
+      .catch(err=>{throw err.name==='AbortError'?err:Error('No hay conexión con el chat local. Abre «Chat Qwen con llama.cpp.command» y vuelve a enviar.')});
+    if(r.status===502)throw Error('llama.cpp no está disponible. Comprueba que el lanzador sigue abierto.');
+    if(r.status===503)throw Error('El modelo todavía se está cargando. Espera unos segundos y vuelve a enviar.');
+    if(!r.ok){const body=await r.text();let why;try{why=reason(JSON.parse(body).error)}catch{}throw Error(why||'El servidor devolvió HTTP '+r.status)}
+    const reader=r.body.pipeThrough(new TextDecoderStream()).getReader();let pending='',finished=false;
+    for(;;){const {value,done}=await reader.read();pending+=value||'';const lines=pending.split('\n');pending=lines.pop();if(done&&pending)lines.push(pending);
+      for(const line of lines){
+        // llama-server envía «data: {…}» por fragmento y «data: [DONE]» al final.
+        // La «s» hace que el punto acepte también los separadores de línea Unicode que el modelo puede escribir.
+        const event=line.match(/^(data|error):\s*(.*)$/s);if(!event||event[2].trim()==='[DONE]')continue;
+        let payload;try{payload=JSON.parse(event[2])}catch{throw Error('La respuesta se interrumpió.')}
+        finished=update(view,event[1]==='error'?{error:payload.error||payload}:payload)||finished}
+      if(done)break}
+    if(!finished)throw Error('La respuesta se interrumpió.');
+    // El razonamiento vuelve al servidor para que su caché del contexto siga coincidiendo.
+    const answer={role:'assistant',content:view.text.textContent};if(view.thought.textContent)answer.reasoning_content=view.thought.textContent;
+    history.push(messages[messages.length-1],answer);
+    $('state').textContent='Listo';
+  }catch(err){$('state').textContent=err.name==='AbortError'?'Generación detenida':'Error al generar';if(err.name!=='AbortError')$('error').textContent=err.message;if(!input.value)input.value=question}
+  finally{controller=null;$('reset').disabled=false;$('send').textContent='Enviar';input.focus()}
+}
+document.querySelector('form').onsubmit=submit;
+input.onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(!controller)document.querySelector('form').requestSubmit()}};
+const engine=$('engine');
+fetch('/props').then(r=>r.ok?r.json():null).then(p=>{const n=p?.default_generation_settings?.n_ctx;if(n)engine.textContent='llama.cpp · Contexto: '+n.toLocaleString('es-ES')+' tokens'}).catch(()=>{});
+$('reset').onclick=()=>{history.length=0;log.replaceChildren();const p=element('p','¿Qué quieres probar?',log);p.id='empty';$('state').textContent='Listo';$('error').textContent='';input.value='';input.focus()};
+</script></html>

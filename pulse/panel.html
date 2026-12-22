@@ -1,0 +1,99 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Pulse</title>
+<style>
+*{box-sizing:border-box}html{background:#101316;color:#f4f6ee;font-family:-apple-system,BlinkMacSystemFont,sans-serif}body{margin:0}main{width:min(100vw,56.25vh);margin:auto;font-size:clamp(10px,3.2vmin,22px);padding:1.25em;display:grid;gap:.75em}.row,header,footer{display:flex;justify-content:space-between;align-items:center;gap:.65em}h1,h2,p{margin:0}h1{font-weight:750;font-size:2.1em;letter-spacing:-.075em}h1 i{font-style:normal;color:#d4ff62}h2{font-size:.94em;font-weight:600}.chip,.caption,footer,.sub{font-size:.76em;color:#a8b5bd}.chip{font-family:ui-monospace,monospace;color:#d5dbd8}header{margin-bottom:.2em}.hero,article{border:1px solid #333c40;border-radius:1.05em;padding:1.05em}.hero{background:radial-gradient(ellipse at 85% 18%,#33442b,transparent 60%),#1b221f;color:#d4ff62}.hero .row{color:#d8e5cc}.chipmark{font-size:.8em;letter-spacing:.06em}.center{display:grid;place-items:center;padding:.95em 0 .65em}.dial{width:12.7em;aspect-ratio:1;border-radius:50%;padding:.62em;background:conic-gradient(from 225deg,#d4ff62 0deg var(--arc,0deg),#3e4c3b var(--arc,0deg) 270deg,transparent 270deg);position:relative}.face{border-radius:50%;height:100%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 50% 85%,#253421,#18211c);outline:.16em solid #1c241e}.big{font-size:4.2em;font-weight:680;letter-spacing:-.085em;line-height:1.1}.big small{font-size:.32em;letter-spacing:0}.face .caption{color:#bdcdb7}.graph{width:100%;height:2.75em;display:block}.axis{display:flex;justify-content:space-between;color:#9da99e;font: .68em ui-monospace,monospace;margin-top:.35em}.pair{display:grid;grid-template-columns:1fr 1fr;gap:.7em}.thermal{background:linear-gradient(145deg,#392820,#241e1d);border-color:#5d4033}.memory{background:linear-gradient(140deg,#28263b,#201f2a);border-color:#403a53}.number{font-size:2.4em;font-weight:630;letter-spacing:-.065em;white-space:nowrap;margin:.15em 0}.number small{font-weight:500;font-size:.38em;letter-spacing:0}.thermal .number{color:#ffad77}.memory .number{color:#cbb8ff}.meter{height:.31em;background:#393647;margin:.45em 0}.meter span{display:block;height:100%;background:#bca6f2}.caption{line-height:1.4}.llm{background:linear-gradient(100deg,#1c292c,#1a2025);border-color:#33474a}.llm .number{color:#89e9e1}.model{font: .78em ui-monospace,monospace;color:#c3d4d4;overflow-wrap:anywhere;margin-top:.4em}.sub{margin-top:.3em}.dot{display:inline-block;border-radius:50%;height:.62em;width:.62em;background:#adcc75;margin-right:.45em}footer{padding:0 .15em;font-variant-numeric:tabular-nums}
+
+main{gap:.58em;padding:1em}.hero,article{padding:.82em}.center{padding:.35em}.dial{width:9.8em}.big{font-size:3.45em}.graph{height:1.75em}.number{font-size:2em}.pair{gap:.58em}
+.compute{background:linear-gradient(135deg,#2d2621,#211e1e);border-color:#574337}.compute .number{color:#ffce94}
+.power{background:linear-gradient(135deg,#293328,#1d241f);border-color:#45553d}.power .number{color:#d3eea0}
+.enginebox{background:#1b2427}.enginebox .pair{margin-top:.65em}.enginebox section+section{padding-left:.75em;border-left:1px solid #405057}.enginebox h3{margin:0;color:#c6d2d4;font: .83em ui-monospace,monospace}.enginebox .number{color:#8ae5dd}.enginebox .model{line-height:1.25}.compute .meter{background:#4a3d32}.compute .meter span{background:#ffce94;transition:width .4s}.smalltemp{font-weight:600;color:#ffd4aa}
+</style>
+<main><header><h1>AI <i>Pulse</i></h1><span class="chip">Apple Silicon</span></header>
+<section class="hero"><div class="row"><h2>Actividad de la GPU</h2><span class="chipmark">GPU</span></div><div class="center"><div id="dial" class="dial"><div class="face"><div class="big"><span id="util">—</span><small> %</small></div><span class="caption">Carga de GPU</span></div></div></div><canvas id="chart" class="graph" aria-label="Carga de GPU durante el último minuto"></canvas><div class="axis"><span>−60 s</span><span>Ahora</span></div></section>
+<div class="pair"><article class="thermal"><h2>Temperatura GPU</h2><div class="number"><span id="temp">—</span><small> °C</small></div><p class="caption" id="sensor">Leyendo sensores</p></article>
+<article class="compute"><h2>Actividad de la CPU</h2><div class="number"><span id="cpuLoad">—</span><small> %</small></div><div class="meter" aria-hidden="true"><span id="cpuBar"></span></div><p class="caption">Temperatura · <span class="smalltemp" id="cpuTemp">—</span></p></article>
+<article class="power"><h2>Consumo del Mac</h2><div class="number"><span id="watts">—</span><small> W</small></div><p class="caption">Potencia del sistema</p></article>
+<article class="memory"><h2>Memoria unificada</h2><div class="number"><span id="ram">—</span><small id="capacidad"></small></div><div class="meter"><span id="bar"></span></div><p class="caption" id="gpuMem">GPU · —</p></article></div>
+<article class="enginebox"><h2>Generación de texto · llama.cpp</h2><div class="pair">
+<section><h3>Salida</h3><div class="number"><span id="rate">—</span><small> tok/s</small></div><p class="model" id="model">Buscando modelo…</p><p class="sub" id="inference"></p></section>
+<section><h3>Entrada</h3><div class="number"><span id="inputRate">—</span><small> tok/s</small></div><p class="model" id="context"></p><p class="sub" id="inputStatus"></p></section></div></article>
+<footer><span><i class="dot"></i>Telemetría local</span><time id="live">Conectando</time></footer></main>
+<script>
+const el=id=>document.getElementById(id), historyGPU=[];
+const fmt=n=>n.toLocaleString('es-ES',{maximumFractionDigits:1});
+let previous=null, lastSpeed=null;
+function draw(){
+  const c=el('chart'), w=c.clientWidth, b=c.clientHeight, d=devicePixelRatio||1;
+  c.width=w*d;c.height=b*d;
+  const ctx=c.getContext('2d');ctx.scale(d,d);ctx.strokeStyle='#384438';
+  for(const y of [1,b/2,b-1]){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+  if(!historyGPU.length)return;
+  const latest=historyGPU[historyGPU.length-1][0];let previousTime=null;
+  ctx.strokeStyle='#c4ef63';ctx.lineWidth=2;ctx.beginPath();
+  for(const [t,u] of historyGPU){
+    if(u==null){previousTime=null;continue}
+    const x=w*(1-(latest-t)/60),y=(1-u/100)*(b-4)+2;
+    if(previousTime===null||t-previousTime>6)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    ctx.lineTo(x+.5,y);previousTime=t;
+  }
+  ctx.stroke()
+}
+function generation(s){
+  const active=s.slots?.some(slot=>slot.active) || s.running>0;
+  const elapsed=s.moment-previous?.moment;
+  if(!s.model || previous?.model!==s.model)lastSpeed=null;
+  let tokens=0, matched=false;
+  if(previous?.model===s.model && elapsed>0 && elapsed<10){
+    for(const slot of s.slots||[]){
+      const old=previous.slots?.find(x=>x.id===slot.id && x.task===slot.task && x.active);
+      if(!old || slot.task==null || !Number.isFinite(slot.count) || !Number.isFinite(old.count))continue;
+      if(slot.count>old.count){tokens+=slot.count-old.count;matched=true}
+    }
+  }
+  if(matched)lastSpeed=tokens/elapsed;
+  const serverRate=s.rate>0?s.rate:null;
+  // En reposo manda la cifra exacta que el relé del chat leyó en la última respuesta.
+  const exact=s.model && !active && s.request && !s.request.active && s.request.rate!=null?s.request:null;
+  const rate=active?(matched?lastSpeed:serverRate):exact?exact.rate:serverRate??lastSpeed;
+  el('rate').textContent=rate==null?'—':fmt(rate);
+  el('inference').textContent=!s.model?'Esperando al servidor local':active?(matched?'Velocidad en directo':serverRate?'Media del servidor':'Midiendo la generación…'):exact?'Última generación · '+fmt(exact.outputTokens??0)+' tokens':serverRate?'Media del servidor · en espera':lastSpeed!=null?'Última lectura · en espera':'Esperando una generación';
+  el('model').textContent=s.model||'Sin modelo conectado';previous=s;
+}
+let previousTicks=null;
+function updateHardware(s){
+  const ticks=s.cpuTicks;
+  let usage=null;
+  if(previousTicks && ticks){
+    const delta=ticks.map((v,i)=>(v-previousTicks[i])>>>0);
+    const total=delta.reduce((a,b)=>a+b,0);
+    if(total)usage=100*(total-delta[2])/total;
+  }
+  previousTicks=ticks;
+  el('cpuLoad').textContent=usage==null?'—':fmt(usage);
+  el('cpuBar').style.width=(usage??0)+'%';
+  el('cpuTemp').textContent=s.cpuTemperature==null?'sin lectura':fmt(s.cpuTemperature)+' °C';
+  el('watts').textContent=s.watts==null?'—':fmt(s.watts);
+}
+function updateInput(s){
+  const r=s.request;
+  el('inputRate').textContent=r?.inputRate!=null?fmt(r.inputRate):'—';
+  el('context').textContent=s.context?'Contexto de '+fmt(s.context)+' tokens':'';
+  el('inputStatus').textContent=r?(r.active?(r.started?'Generando…':'Procesando entrada…'):'Última petición · '+fmt(r.inputTokens??0)+' tokens'):s.relay?'Esperando una petición':'Monitor del chat desconectado';
+}
+window.updatePulse=s=>{
+  document.querySelector('.chip').textContent=s.chip||'Apple Silicon';
+  document.querySelector('.chipmark').textContent=s.cores?s.cores+' NÚCLEOS':'GPU';
+  el('capacidad').textContent=s.capacity?' / '+fmt(s.capacity/2**30)+' GiB':'';
+  updateHardware(s);updateInput(s);
+  el('util').textContent=s.util??'—';el('dial').style.setProperty('--arc',(2.7*(s.util||0))+'deg');
+  el('temp').textContent=s.temperature==null?'—':fmt(s.temperature);
+  el('sensor').textContent=s.sensors?'Media de '+s.sensors+' sensores':s.temperature==null?'Sensor sin lectura':'Sensor de GPU';
+  el('ram').textContent=s.ram==null?'—':fmt(s.ram/2**30);
+  el('gpuMem').textContent='GPU · '+(s.gpuBytes==null?'—':fmt(s.gpuBytes/2**30)+' GiB');
+  el('bar').style.width=(s.capacity?Math.min(100,(s.ram||0)/s.capacity*100):0)+'%';
+  el('live').textContent=new Date(s.time*1000).toLocaleTimeString('es-ES');
+  historyGPU.push([s.time,s.util]);while(historyGPU.length && historyGPU[0][0]<s.time-60)historyGPU.shift();
+  generation(s);draw()
+};
+window.markOffline=()=>{el('live').textContent='Lectura interrumpida'};
+window.onresize=draw;draw();
+</script></html>

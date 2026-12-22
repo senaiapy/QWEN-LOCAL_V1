@@ -1,0 +1,65 @@
+{
+  "name": "qwen-local",
+  "displayName": "Qwen local",
+  "description": "Chat y acciones de código con el modelo Qwen4 que corre en este Mac (llama.cpp + AI Pulse).",
+  "version": "0.1.0",
+  "publisher": "ai-pulse",
+  "license": "MIT",
+  "engines": { "vscode": "^1.94.0" },
+  "categories": ["Other"],
+  "main": "./extension.js",
+  "extensionKind": ["ui", "workspace"],
+  "activationEvents": [],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [{ "id": "qwenLocal", "title": "Qwen local", "icon": "media/icon.svg" }]
+    },
+    "views": {
+      "qwenLocal": [{ "type": "webview", "id": "qwenLocal.chat", "name": "Chat" }]
+    },
+    "commands": [
+      { "command": "qwenLocal.abrir", "title": "Abrir el chat", "category": "Qwen local" },
+      { "command": "qwenLocal.nuevo", "title": "Nuevo chat", "category": "Qwen local", "icon": "$(add)" },
+      { "command": "qwenLocal.crear", "title": "Crear código…", "category": "Qwen local" },
+      { "command": "qwenLocal.explicar", "title": "Explicar", "category": "Qwen local" },
+      { "command": "qwenLocal.corregir", "title": "Corregir", "category": "Qwen local" },
+      { "command": "qwenLocal.documentar", "title": "Documentar", "category": "Qwen local" },
+      { "command": "qwenLocal.pruebas", "title": "Generar pruebas", "category": "Qwen local" },
+      { "command": "qwenLocal.pruebasEjecutar", "title": "Generar pruebas y ejecutarlas", "category": "Qwen local" }
+    ],
+    "submenus": [{ "id": "qwenLocal.menu", "label": "Qwen local" }],
+    "menus": {
+      "editor/context": [{ "submenu": "qwenLocal.menu", "group": "1_modification@99" }],
+      "qwenLocal.menu": [
+        { "command": "qwenLocal.crear", "group": "1@1" },
+        { "command": "qwenLocal.explicar", "group": "2@1" },
+        { "command": "qwenLocal.corregir", "group": "2@2" },
+        { "command": "qwenLocal.documentar", "group": "2@3" },
+        { "command": "qwenLocal.pruebas", "group": "3@1" },
+        { "command": "qwenLocal.pruebasEjecutar", "group": "3@2" }
+      ],
+      "view/title": [{ "command": "qwenLocal.nuevo", "when": "view == qwenLocal.chat", "group": "navigation" }]
+    },
+    "configuration": {
+      "title": "Qwen local",
+      "properties": {
+        "qwenLocal.servidor": {
+          "type": "string",
+          "default": "http://127.0.0.1:11435",
+          "description": "Dirección del servidor local. El puerto 11435 es el relé de AI Pulse, que mide la velocidad. El 8080 habla directamente con llama.cpp."
+        },
+        "qwenLocal.modelo": {
+          "type": "string",
+          "default": "qwen4-35b-a3b",
+          "description": "Nombre del modelo que se envía al servidor."
+        },
+        "qwenLocal.razonamiento": {
+          "type": "string",
+          "enum": ["desactivado", "bajo", "alto"],
+          "default": "bajo",
+          "description": "Cuánto piensa el modelo antes de responder. «desactivado» es lo más rápido; «alto» es lo más cuidadoso y lento."
+        }
+      }
+    }
+  }
+}
